@@ -1764,7 +1764,8 @@ function plat(x,z,w,d,top){const bot=top>6?top-.5:0,h=top-bot,m=new THREE.Mesh(n
 function hit(x,z,r,y){y=y||0;return cols.find(b=>Math.abs(x-b.x)<b.hw+r&&Math.abs(z-b.z)<b.hd+r&&y<(b.top||99)-.3&&(!b.bot||y+(r?1.8:0)>b.bot))}
 
 // viewmodel
-function fit(){const W=Math.max(200,Math.round(180*innerWidth/innerHeight));R.setSize(W,180,false);cam.aspect=W/180;cam.updateProjectionMatrix()}
+let GFXRH=180;const GFX={sh:2,gr:100,res:180,lz:1,hc:1}; // ajustes de graficos (se cargan/aplican desde OPCIONES > GRAFICOS): sh sombras 0/1/2, gr pasto %, res alto del render, lz luces de la casa, hc colision de manos
+function fit(){const H=GFXRH,W=Math.max(200,Math.round(H*innerWidth/innerHeight));R.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
 addEventListener('resize',fit);fit();
 const bx=(w,h,d,c,x,y,z,b)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),b?new THREE.MeshBasicMaterial({color:c}):mat(c));m.position.set(x,y,z);return m};
 const cy=(r,l,c,x,y,z,b)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,6),b?new THREE.MeshBasicMaterial({color:c}):mat(c));m.rotation.x=Math.PI/2;m.position.set(x,y,z);return m};
@@ -2460,10 +2461,15 @@ function loop(n){
   const cw=sw>.15?pw:w;guns.forEach((g,i)=>g.visible=i===cw&&!lvInv);
   gunB+=((P.g?Math.min(1,Math.hypot(P.v.x,P.v.z)/12):0)-gunB)*Math.min(1,dt*8); // el arma se mece al caminar (suave, va con el paso de la camara)
   // GRAVEDAD DE LAS MANOS: cuelgan de la camara con un resorte (config en GW). Al saltar se quedan atras/abajo, al caer suben, al aterrizar pegan un golpecito; al correr se arrastran un poco.
-  {const yw=cam.rotation.y,vl=P.v.x*Math.cos(yw)-P.v.z*Math.sin(yw),vf=-P.v.x*Math.sin(yw)-P.v.z*Math.cos(yw),hh=Math.min(dt,.05),tp=GW.tope[2];
+  {const yw=cam.rotation.y,vl=P.v.x*Math.cos(yw)-P.v.z*Math.sin(yw),vf=-P.v.x*Math.sin(yw)-P.v.z*Math.cos(yw),tp=GW.tope[2];
    if(P.g&&!gPG&&gPV<-6)gvy+=gPV*GW.aterr;gPG=P.g;gPV=P.g?0:P.v.y;
-   gvx+=(GW.k*(-vl*GW.x-gsx)-GW.c*gvx)*hh;gvy+=(GW.k*(-P.v.y*GW.y-gsy)-GW.c*gvy)*hh;gvz+=(GW.k*(vf*GW.z-gsz)-GW.c*gvz)*hh;
-   gsx=Math.max(-tp,Math.min(tp,gsx+gvx*hh));gsy=Math.max(-tp,Math.min(tp,gsy+gvy*hh));gsz=Math.max(-tp,Math.min(tp,gsz+gvz*hh))}
+   // pasos fijos de 1/120 s: con tirones de fps el resorte (poco amortiguado) vibraba distinto cada cuadro. Al llegar al tope la velocidad se corta, asi no se acumula empuje contra el borde.
+   for(let rem=Math.min(dt,.05);rem>1e-6;){const hh=Math.min(rem,1/120);rem-=hh;
+    gvx+=(GW.k*(-vl*GW.x-gsx)-GW.c*gvx)*hh;gvy+=(GW.k*(-P.v.y*GW.y-gsy)-GW.c*gvy)*hh;gvz+=(GW.k*(vf*GW.z-gsz)-GW.c*gvz)*hh;
+    gsx+=gvx*hh;gsy+=gvy*hh;gsz+=gvz*hh;
+    if(gsx>tp){gsx=tp;if(gvx>0)gvx=0}else if(gsx<-tp){gsx=-tp;if(gvx<0)gvx=0}
+    if(gsy>tp){gsy=tp;if(gvy>0)gvy=0}else if(gsy<-tp){gsy=-tp;if(gvy<0)gvy=0}
+    if(gsz>tp){gsz=tp;if(gvz>0)gvz=0}else if(gsz<-tp){gsz=-tp;if(gvz<0)gvz=0}}}
   guns[cw].position.set(.3+(cw===2?gsx:0)+Math.sin(bt)*.014*gunB,-.28+(cw===2?gsy:0)-Math.sin(sw/.3*Math.PI)*.4-Math.abs(Math.cos(bt))*.02*gunB,-.6+(cw===2?gsz:0)+kick*.13);guns[cw].rotation.x=kick*[.35,.1,0][cw]-(cw===0&&rl>0?Math.sin((1-rl/WP[0].recarga)*Math.PI)*.8:0);guns[cw].rotation.z=Math.sin(bt)*.02*gunB;
   if(cw===2){const hs=guns[2].userData.hands;hs.forEach((h,i)=>{const t=pAn[i]>0?1-pAn[i]/PA:1,s=pAn[i]>0?Math.sin(Math.PI*Math.min(1,t)):0,idle=Math.sin(bt+i*2)*.012*gunB;
     h.scale.setScalar(1);h.position.z=-.05-s*.8;h.position.y=PUNO_Y+idle+s*(.04+PUNO_LIFT);h.position.x=(i?-.64:.04)+(i?s*.3:-s*.3);h.rotation.x=1.15-s*1.0;h.rotation.y=(i?-.25:.25)*(1-s);h.rotation.z=(i?-.55:.55)*(1-Math.min(1,s*1.3))})}
@@ -2481,7 +2487,7 @@ function loop(n){
   if(jov&&jmz>0&&jf&&FIN&&!dead){const T=jmzPecho(new THREE.Vector3()),ex=T.x-P.p.x,ey=T.y-(P.p.y+1.7),ez=T.z-P.p.z;yaw=Math.atan2(-ex,-ez);pitch=Math.atan2(ey,Math.hypot(ex,ez))} // canon: apunta siempre al pecho del jefe, sin poder moverlo
   cam.position.set(P.p.x,P.p.y+1.7+bob-(L2.on?.75*(L2.ag||0):0),P.p.z);if(FIN&&run&&!dead&&jfShake>0){cam.position.x+=(Math.random()-.5)*.5*jfShake;cam.position.y+=(Math.random()-.5)*.5*jfShake;cam.position.z+=(Math.random()-.5)*.5*jfShake}if(FIN&&run&&!dead&&(jcTem>0||jfRamp>0)){const k=Math.max(Math.min(1,jcTem),jfRamp);cam.position.x+=(Math.random()-.5)*.8*k;cam.position.y+=Math.sin(jfT*43)*.5*k;}cam.rotation.set(pitch+Math.abs(Math.cos(bt))*.004*Math.min(1,spd/12),yaw,roll+(FIN&&!dead?Math.sin(jfT*37)*.035*Math.max(Math.min(1,jcTem),jfRamp):0),'YXZ');
   cam.fov+=((85+Math.min(1,spd/20)*12)-cam.fov)*Math.min(1,dt*6);cam.updateProjectionMatrix();
-  if(cw===2&&guns[2].visible)pcColision(dt); // va despues de mover la camara
+  if(cw===2&&guns[2].visible&&GFX.hc)pcColision(dt); // va despues de mover la camara
   {const k=Math.min(1,dt*8);hx+=((yaw-pyw)*260-hx)*k;hy+=((pitch-ppt)*260-hy)*k;pyw=yaw;ppt=pitch;
    hx=Math.max(-30,Math.min(30,hx));hy=Math.max(-30,Math.min(30,hy));
    $('hud3').style.transform='perspective(450px) translate('+hx+'px,'+hy+'px) rotateY(28deg) rotateX(-10deg)';
@@ -2690,7 +2696,7 @@ function l2Build(){
    for(let t=0;t<170000&&c<NT;t++){const x=(gr()-.5)*220,z=(gr()-.5)*220,ge=l2GE(x,z);if(ge<27||Math.hypot(x,z)<3||(Math.abs(x)<10&&Math.abs(z-CZ)<7.5)||(Math.abs(x)<4&&z>CZ&&z<CZ+14.6)||(z>CZ&&Math.abs(x-l2Cam(z))<2))continue;if(ge<36&&gr()>(ge-27)/9)continue;
     const sc=.8+gr()*.6;d.position.set(x,l2H(x,z)-.03,z);d.rotation.set(0,gr()*6.3,0);d.scale.set(sc,sc*(.8+gr()*.5),sc);d.updateMatrix();im.setMatrixAt(c,d.matrix);
     col.setHSL(.26+gr()*.05,.8,.4+gr()*.12);im.setColorAt(c,col);c++}
-   im.count=c;im.frustumCulled=false;im.receiveShadow=true;G.add(im)}
+   im.count=c;im.frustumCulled=false;im.receiveShadow=true;L2.gras=im;L2.grasN=c;G.add(im)}
   {const rk=l2Rng(99),ri=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshLambertMaterial({flatShading:true}),16),d=new THREE.Object3D(),col=new THREE.Color();let c=0;
    for(let t=0;t<400&&c<12;t++){const th=rk()*6.283,r=Math.sqrt(rk())*(l2R(th)-8),[x,z]=l2P(th,r);if(Math.hypot(x,z)<18||!free(x,z,7))continue;
     const sc=1.2+rk()*2.4;spots.push([x,z]);d.position.set(x,l2H(x,z)+sc*.15,z);d.rotation.set(rk()*3,rk()*6,rk()*3);d.scale.set(sc*(1+rk()*.5),sc*.75,sc*(1+rk()*.5));d.updateMatrix();ri.setMatrixAt(c,d.matrix);
@@ -3908,6 +3914,56 @@ const v=$('po').querySelector('[data-a=back]');v.before(b);b.addEventListener('c
 })();
 </script>
 <script>
+// ===== GRAFICOS (OPCIONES > GRAFICOS): para bajar cosas si el nivel 2 va pesado =====
+(()=>{
+const tactil=matchMedia('(hover: none) and (pointer: coarse)').matches||location.hash==='#tactil';
+const PRE={ALTO:{sh:2,gr:100,res:180,lz:1,hc:1},MEDIO:{sh:1,gr:50,res:180,lz:1,hc:1},BAJO:{sh:0,gr:25,res:135,lz:0,hc:0}};
+const OPC=[ // [etiqueta, clave, [[valor,texto],...]]
+  ['SOMBRAS','sh',[[2,'ALTAS'],[1,'BAJAS'],[0,'NO']]],
+  ['PASTO','gr',[[100,'100%'],[50,'50%'],[25,'25%'],[0,'NO']]],
+  ['RESOLUCIÓN','res',[[180,'ALTA'],[135,'MEDIA'],[90,'BAJA']]],
+  ['LUCES DE LA CASA','lz',[[1,'SI'],[0,'NO']]],
+  ['COLISIÓN DE MANOS','hc',[[1,'SI'],[0,'NO']]]];
+const ok=o=>o&&OPC.every(([,k,v])=>v.some(x=>x[0]===o[k]));
+let g=null;try{g=JSON.parse(localStorage.getItem('dbgfx')||'null')}catch(e){}
+Object.assign(GFX,ok(g)?g:(tactil?PRE.MEDIO:PRE.ALTO));
+const guardar=()=>{try{localStorage.setItem('dbgfx',JSON.stringify(GFX))}catch(e){}};
+const nombre=()=>{for(const n in PRE)if(OPC.every(([,k])=>PRE[n][k]===GFX[k]))return n;return 'PERSONALIZADO'};
+function aplicar(){
+  GFXRH=GFX.res;try{fit()}catch(e){}
+  if(!L2||!L2.g)return;
+  if(L2.gras){L2.gras.visible=GFX.gr>0;L2.gras.count=Math.floor(L2.grasN*GFX.gr/100)}
+  L2.g.traverse(o=>{if(o.isPointLight)o.visible=!!GFX.lz});
+  if(L2.on&&L2.sh){const o=L2.sh,m=GFX.sh===2?2048:1024;o.castShadow=GFX.sh>0;
+    if(o.shadow.mapSize.x!==m){o.shadow.mapSize.set(m,m);if(o.shadow.map){o.shadow.map.dispose();o.shadow.map=null}}}}
+// al entrar al nivel 2 se vuelven a aplicar (el nivel arma sus sombras/luces ahi)
+if(typeof l2Enter==='function'){const e0=l2Enter;l2Enter=function(){const r=e0.apply(this,arguments);try{aplicar()}catch(x){}return r}}
+aplicar();
+function abrir(){
+  if(document.getElementById('gfxov'))return;
+  const d=document.createElement('div');d.id='gfxov';
+  d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.96);color:#f2f7ff;font-family:VT323,monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6vh;padding:2vh 4vw;box-sizing:border-box;text-align:center;overflow:auto';
+  const bt='font:inherit;font-size:max(18px,3.2vh);background:#0b1020;color:#f2f7ff;border:2px solid #7ffcff;padding:.7vh 2vw;cursor:pointer;min-width:min(86vw,460px)';
+  document.body.appendChild(d);
+  for(const ev of ['keydown','keyup','mousedown','click'])d.addEventListener(ev,e=>e.stopPropagation());
+  const draw=()=>{
+    d.innerHTML='<div style="font-size:max(22px,5vh);letter-spacing:.15em">GRÁFICOS</div>'+
+      '<button data-k="pre" style="'+bt+';border-color:#ff2bd6">CALIDAD: '+nombre()+'</button>'+
+      OPC.map(([t,k,v])=>'<button data-k="'+k+'" style="'+bt+'">'+t+': '+v.find(x=>x[0]===GFX[k])[1]+'</button>').join('')+
+      '<div style="font-size:max(14px,2.6vh);opacity:.75;max-width:85vw">Tocá cada opción para cambiarla. Sombras, pasto, luces y manos se notan en el nivel 2. Si va lento, probá CALIDAD: BAJO.</div>'+
+      '<button data-k="x" style="'+bt+'">VOLVER</button>'};
+  d.addEventListener('click',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.k;if(!k)return;
+    if(k==='x'){d.remove();return}
+    if(k==='pre'){const n=Object.keys(PRE),i=n.indexOf(nombre());Object.assign(GFX,PRE[n[(i+1)%n.length]])}
+    else{const o=OPC.find(x=>x[1]===k),i=o[2].findIndex(x=>x[0]===GFX[k]);GFX[k]=o[2][(i+1)%o[2].length][0]}
+    guardar();try{aplicar()}catch(x){}draw()});
+  draw()}
+for(const id of ['po','ps-o']){const pn=document.getElementById(id);if(!pn)continue;
+  const b=document.createElement('button');b.textContent='GRÁFICOS';b.dataset.gfx='1';
+  const back=pn.querySelector('[data-a=back],[data-p=back]');back?back.before(b):pn.appendChild(b);b.addEventListener('click',abrir)}
+})();
+</script>
+<script>
 // ===== CUENTAS + GUARDADO EN LA NUBE (Firebase Auth + Firestore) =====
 // Local primero: el juego sigue guardando en localStorage como siempre; esto solo espeja las 3 ranuras en la cuenta.
 (()=>{
@@ -3971,7 +4027,7 @@ const errTxt=e=>{const c=(e&&e.code)||'';return({
   'auth/email-already-in-use':'Ese email ya tiene cuenta. Tocá INGRESAR.','auth/weak-password':'La contraseña es muy corta (mínimo 6).','auth/invalid-email':'Ese email no es válido.',
   'auth/missing-password':'Falta la contraseña.','auth/too-many-requests':'Demasiados intentos. Esperá un rato.','auth/network-request-failed':'Sin conexión.',
   'auth/popup-closed-by-user':'Cerraste la ventana de Google.','auth/popup-blocked':'El navegador bloqueó la ventana de Google.','auth/cancelled-popup-request':'',
-  'auth/operation-not-allowed':'Ese método de ingreso no está activado en Firebase.','auth/unauthorized-domain':'Este dominio no está autorizado en Firebase.'}[c])||('No se pudo ('+(c||'error')+').')};
+  'auth/requires-recent-login':'Por seguridad, cerrá sesión, entrá de nuevo con Google y probá otra vez.','auth/provider-already-linked':'Esta cuenta ya tiene contraseña.','auth/credential-already-in-use':'Ese email ya tiene una contraseña en otra cuenta.','auth/operation-not-allowed':'Ese método de ingreso no está activado en Firebase.','auth/unauthorized-domain':'Este dominio no está autorizado en Firebase.'}[c])||('No se pudo ('+(c||'error')+').')};
 const enWebView=/; wv\)/.test(navigator.userAgent); // el login con Google no anda dentro de un WebView (APK)
 let btn=null;
 function lab(){if(btn)btn.textContent=!OK?'CUENTA (NO CONFIGURADA)':user?'CUENTA: '+(user.email||'conectada'):'CUENTA / NUBE'; if(ui)ui.draw()}
@@ -4000,6 +4056,8 @@ function abrir(){
     else if(user){
       h+='<div style="font-size:max(18px,3.4vh)">Conectado como<br><b style="color:#7ffcff">'+(user.email||'cuenta').replace(/</g,'&lt;')+'</b></div>'+
         '<div style="font-size:max(15px,2.8vh);opacity:.8">Tus 3 ranuras se guardan en la nube y se comparten entre dispositivos.</div>'+
+        ((user.providerData||[]).some(q=>q.providerId==='password')?'<div style="font-size:max(15px,2.8vh);opacity:.8">Esta cuenta ya tiene contraseña: podés ingresar con email y contraseña (también en la app).</div>':
+         '<div style="font-size:max(15px,2.8vh);color:#ffe600;max-width:80vw">Entraste con Google. Poné una contraseña para poder ingresar con el mismo email en la app.</div><input id="cn" type="password" autocomplete="new-password" placeholder="Nueva contraseña (mín. 6)" style="'+inp+'"><button data-k="pw" style="'+bt+'">PONER CONTRASEÑA</button>')+
         '<div style="display:flex;gap:2vw;flex-wrap:wrap;justify-content:center"><button data-k="sync" style="'+bt+'">SINCRONIZAR AHORA</button><button data-k="out" style="'+bt+'">'+(confirmOut?'CONFIRMAR: SALIR':'CERRAR SESIÓN')+'</button></div>'+
         (confirmOut?'<div style="font-size:max(15px,2.8vh);color:#ffe600;max-width:80vw">Se borran las partidas de ESTE dispositivo (quedan guardadas en tu cuenta).</div>':'');
     }else{
@@ -4022,6 +4080,9 @@ function abrir(){
       else if(k==='new'){const v=val();msg('Creando cuenta...');await A.createUserWithEmailAndPassword(fb.auth,v.e.trim(),v.p)}
       else if(k==='g'){msg('Abriendo Google...');await A.signInWithPopup(fb.auth,new A.GoogleAuthProvider())}
       else if(k==='rst'){const v=val();if(!v.e.trim()){msg('Escribí tu email arriba y volvé a tocar.');return}await A.sendPasswordResetEmail(fb.auth,v.e.trim());msg('Te mandamos un mail para cambiar la contraseña.')}
+      else if(k==='pw'){const pw=(d.querySelector('#cn')||{}).value||'';if(pw.length<6){msg('La contraseña tiene que tener al menos 6 caracteres.');return}
+        if(!user.email){msg('Esta cuenta no tiene email.');return}
+        msg('Guardando...');await A.linkWithCredential(user,A.EmailAuthProvider.credential(user.email,pw));msg('Listo: ya podés ingresar con tu email y esa contraseña, también en la app.');draw();return}
       else if(k==='sync'){msg('Sincronizando...');const r=await busy.then(()=>sync());after(r)}
       else if(k==='out'){
         if(!confirmOut){confirmOut=true;draw();return}
