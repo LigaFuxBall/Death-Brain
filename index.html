@@ -3313,7 +3313,7 @@ function drawAstral(s,u,dt,iris){
 }
 // ---- audio ----
 const bgm=$('bgm');let musV=.7,FS=true,AC=null,MB=null,MS_=null;const mg={};let musPaused=false,mst=0,moff=0,mfull=true,mpos=0;
-function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+function ac(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;try{AC=new C({sampleRate:48000,latencyHint:'playback'})}catch(e){try{AC=new C()}catch(e2){}}}if(AC&&AC.state==='suspended')AC.resume();return AC}
 var NB=null,SBUS=null,SMAS=null,sfxV=.7,lastHit=0,spN=0,spLast=0;
 function sOk(){const a=AC;return !!a&&a.state==='running'}
 function SB(){const a=AC;if(SBUS&&SBUS.context===a)return SBUS;const g=a.createGain(),c=a.createDynamicsCompressor();g.gain.value=.9;
@@ -4028,9 +4028,14 @@ const errTxt=e=>{const c=(e&&e.code)||'';return({
   'auth/missing-password':'Falta la contraseña.','auth/too-many-requests':'Demasiados intentos. Esperá un rato.','auth/network-request-failed':'Sin conexión.',
   'auth/popup-closed-by-user':'Cerraste la ventana de Google.','auth/popup-blocked':'El navegador bloqueó la ventana de Google.','auth/cancelled-popup-request':'',
   'auth/requires-recent-login':'Por seguridad, cerrá sesión, entrá de nuevo con Google y probá otra vez.','auth/provider-already-linked':'Esta cuenta ya tiene contraseña.','auth/credential-already-in-use':'Ese email ya tiene una contraseña en otra cuenta.','auth/operation-not-allowed':'Ese método de ingreso no está activado en Firebase.','auth/unauthorized-domain':'Este dominio no está autorizado en Firebase.'}[c])||('No se pudo ('+(c||'error')+').')};
+const PX={"pal":["#0a0c1c","#161b3a","#2a3470","#6f86d8","#4a2f02","#8a5a06","#c48a0c","#efb41c","#ffd650","#fff2b0","#050208"],"rows":["..................................","..............aaaaaa..............","............aa754441aa............","...........a6400000000aa..........",".........aa5000000000000a.........","........a9500000000000000a........","........a51000000000000000a.......",".......a6100000000000000000a......","......a85000000000000000000a......","......a550000000000000000000a.....",".....a7550000000011100000000a.....",".....a55550000000122000000000a....",".....a56664000000222100000000a....","....a756665000000122100000000a....","....a756666000000122100000000a....","....a745666100000011000000000a....","....a765666400000000000000000a....","...a66756664000000000000000005a...","...a65655654000000000000000004a...","...a65545654000000000000000004a...","...a95445654000000000000000004a...","....a544555500000000000000000a....",".....a55555500000000000000001a....",".....a55555510000000000000005a....",".....a5655555000000000000000a.....",".....a5555555544100000000001a.....",".....a6555555556666655444444a.....","......a545555555666666555444a.....",".......aa4455555566665555444a.....",".........aa75555555555554444a.....","...........aaa6555555554444a......","..............aaa9876544444a......",".................aaaaaaaaaa.......",".................................."]};let avUrl='';
+function AV(){if(avUrl)return avUrl;const c=document.createElement('canvas');c.width=c.height=PX.rows.length;const x=c.getContext('2d');PX.rows.forEach((r,y)=>{for(let i=0;i<r.length;i++){const ch=r[i];if(ch!=='.'){x.fillStyle=PX.pal['0123456789a'.indexOf(ch)];x.fillRect(i,y,1,1)}}});return avUrl=c.toDataURL()} // foto de perfil: el casco en pixel art
+const cleanName=s=>String(s||'').replace(/[<>"'&\\`]/g,'').replace(/\s+/g,' ').trim().slice(0,16);
+const nameOf=u=>cleanName(u&&u.displayName)||'';
+async function saveProf(n){try{await fb.setDoc(fb.doc(fb.db,'users',user.uid),{name:n,t:Date.now()},{merge:true})}catch(e){}} // para que otros jugadores vean tu nombre (si las reglas lo permiten)
 const enWebView=/; wv\)/.test(navigator.userAgent); // el login con Google no anda dentro de un WebView (APK)
 let btn=null;
-function lab(){if(btn)btn.textContent=!OK?'CUENTA (NO CONFIGURADA)':user?'CUENTA: '+(user.email||'conectada'):'CUENTA / NUBE'; if(ui)ui.draw()}
+function lab(){if(btn)btn.textContent=!OK?'CUENTA (NO CONFIGURADA)':user?'CUENTA: '+(nameOf(user)||'SIN NOMBRE'):'CUENTA / NUBE'; if(ui)ui.draw()}
 async function init(){
   if(!OK)return;
   try{
@@ -4054,14 +4059,16 @@ function abrir(){
     let h=tit;
     if(!OK)h+='<div style="font-size:max(16px,3vh);color:#ffe600;max-width:80vw">La nube todavía no está configurada en esta versión del juego. Tus partidas se guardan solo en este dispositivo.</div>';
     else if(user){
-      h+='<div style="font-size:max(18px,3.4vh)">Conectado como<br><b style="color:#7ffcff">'+(user.email||'cuenta').replace(/</g,'&lt;')+'</b></div>'+
+      h+='<img src="'+AV()+'" alt="" style="width:min(22vh,150px);height:min(22vh,150px);image-rendering:pixelated;border:2px solid #7ffcff;background:#0b1020">'+
+        '<div style="font-size:max(24px,4.6vh)"><b style="color:#7ffcff">'+(nameOf(user)||'SIN NOMBRE')+'</b></div>'+
+        '<input id="cnm" type="text" maxlength="16" autocomplete="nickname" placeholder="Tu nombre (2 a 16 letras)" value="'+nameOf(user)+'" style="'+inp+'"><button data-k="nm" style="'+bt+'">GUARDAR NOMBRE</button>'+
         '<div style="font-size:max(15px,2.8vh);opacity:.8">Tus 3 ranuras se guardan en la nube y se comparten entre dispositivos.</div>'+
         ((user.providerData||[]).some(q=>q.providerId==='password')?'<div style="font-size:max(15px,2.8vh);opacity:.8">Esta cuenta ya tiene contraseña: podés ingresar con email y contraseña (también en la app).</div>':
          '<div style="font-size:max(15px,2.8vh);color:#ffe600;max-width:80vw">Entraste con Google. Poné una contraseña para poder ingresar con el mismo email en la app.</div><input id="cn" type="password" autocomplete="new-password" placeholder="Nueva contraseña (mín. 6)" style="'+inp+'"><button data-k="pw" style="'+bt+'">PONER CONTRASEÑA</button>')+
         '<div style="display:flex;gap:2vw;flex-wrap:wrap;justify-content:center"><button data-k="sync" style="'+bt+'">SINCRONIZAR AHORA</button><button data-k="out" style="'+bt+'">'+(confirmOut?'CONFIRMAR: SALIR':'CERRAR SESIÓN')+'</button></div>'+
         (confirmOut?'<div style="font-size:max(15px,2.8vh);color:#ffe600;max-width:80vw">Se borran las partidas de ESTE dispositivo (quedan guardadas en tu cuenta).</div>':'');
     }else{
-      h+='<input id="ce" type="email" autocomplete="email" placeholder="Email" style="'+inp+'"><input id="cp" type="password" autocomplete="current-password" placeholder="Contraseña" style="'+inp+'">'+
+      h+='<input id="ce" type="email" autocomplete="email" placeholder="Email" style="'+inp+'"><input id="cp" type="password" autocomplete="current-password" placeholder="Contraseña" style="'+inp+'"><input id="cnm" type="text" maxlength="16" autocomplete="nickname" placeholder="Nombre (para CREAR CUENTA)" style="'+inp+'">'+
         '<div style="display:flex;gap:2vw;flex-wrap:wrap;justify-content:center"><button data-k="in" style="'+bt+'">INGRESAR</button><button data-k="new" style="'+bt+'">CREAR CUENTA</button>'+(enWebView?'':'<button data-k="g" style="'+bt+'">GOOGLE</button>')+'</div>'+
         '<button data-k="rst" style="'+bt+';border-color:#4a5578;font-size:max(15px,2.8vh)">OLVIDÉ MI CONTRASEÑA</button>';
     }
@@ -4077,8 +4084,9 @@ function abrir(){
     if(!A){msg('No se pudo conectar con la nube. Revisá tu conexión.');return}
     try{
       if(k==='in'){const v=val();msg('Ingresando...');await A.signInWithEmailAndPassword(fb.auth,v.e.trim(),v.p)}
-      else if(k==='new'){const v=val();msg('Creando cuenta...');await A.createUserWithEmailAndPassword(fb.auth,v.e.trim(),v.p)}
+      else if(k==='new'){const v=val(),n=cleanName((d.querySelector('#cnm')||{}).value);if(n.length<2){msg('Poné un nombre de 2 a 16 letras para tu cuenta.');return}msg('Creando cuenta...');await A.createUserWithEmailAndPassword(fb.auth,v.e.trim(),v.p);try{await A.updateProfile(fb.auth.currentUser,{displayName:n});saveProf(n)}catch(e){}lab();msg('Cuenta creada. Bienvenido, '+n+'.')}
       else if(k==='g'){msg('Abriendo Google...');await A.signInWithPopup(fb.auth,new A.GoogleAuthProvider())}
+      else if(k==='nm'){const n=cleanName((d.querySelector('#cnm')||{}).value);if(n.length<2){msg('El nombre tiene que tener al menos 2 caracteres.');return}msg('Guardando...');await A.updateProfile(user,{displayName:n});saveProf(n);lab();msg('Listo: ahora sos '+n+'.');draw();return}
       else if(k==='rst'){const v=val();if(!v.e.trim()){msg('Escribí tu email arriba y volvé a tocar.');return}await A.sendPasswordResetEmail(fb.auth,v.e.trim());msg('Te mandamos un mail para cambiar la contraseña.')}
       else if(k==='pw'){const pw=(d.querySelector('#cn')||{}).value||'';if(pw.length<6){msg('La contraseña tiene que tener al menos 6 caracteres.');return}
         if(!user.email){msg('Esta cuenta no tiene email.');return}
